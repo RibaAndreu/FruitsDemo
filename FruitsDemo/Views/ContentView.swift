@@ -1,63 +1,68 @@
 import SwiftUI
 
-struct ContentView: View {
-    @StateObject private var fruitStore = FruitStore()
-    @State private var showingAddFruit = false
-    @State private var newFruit = FruitStore.defaultFruit
+enum SheetAct {
+    case cancel
+    case add
+}
 
+struct ContentView: View {
+    @EnvironmentObject var fruitStore: FruitStore
+    
+    @State private var sheetIsVisible = false
+    @State private var sheetAction: SheetAct = .cancel
+    
+    @State private var newFruit = Fruit(name: "", emoji: .apple, description: "")
+    
     var body: some View {
         NavigationView {
             List {
-                ForEach(fruitStore.fruits, id: \.self) { fruit in
+                ForEach(fruitStore.fruits) { fruit in
                     NavigationLink(destination: DetailFruitView(fruit: fruit)) {
-                        HStack {
-                            Text(fruit.emoji.rawValue)
-                            Text(fruit.name)
-                        }
+                        FruitRowView(fruit: fruit)
                     }
                 }
-                .onDelete(perform: deleteFruit)
+                .onDelete(perform: fruitStore.remove)
             }
-            .navigationTitle("Fruits")
+            .navigationBarTitle("Fruits")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    EditButton()
+                }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(action: {
-                        newFruit = FruitStore.defaultFruit
-                        showingAddFruit = true
-                    }) {
-                        Image(systemName: "plus")
+                    Button("+") {
+                        newFruit = Fruit(name: "", emoji: .apple, description: "")
+                        sheetIsVisible = true
                     }
                 }
             }
-            .sheet(isPresented: $showingAddFruit) {
-                AddFruitView(newFruit: $newFruit)
-                    .toolbar {
-                        ToolbarItem(placement: .navigationBarTrailing) {
-                            Button("Save") {
-                                addNewFruit()
-                            }
-                        }
-                        ToolbarItem(placement: .navigationBarLeading) {
-                            Button("Cancel") {
-                                showingAddFruit = false
-                            }
-                        }
-                    }
+            .sheet(isPresented: $sheetIsVisible, onDismiss: onSheetDismiss) {
+                AddFruitView(
+                    sVisible: $sheetIsVisible,
+                    sAction: $sheetAction,
+                    newFruit: $newFruit
+                )
+                .environmentObject(fruitStore)
             }
         }
     }
-
-    private func addNewFruit() {
-        let trimmedName = newFruit.name.trimmingCharacters(in: .whitespaces)
-        guard !trimmedName.isEmpty else { return }
-
-        if !fruitStore.fruits.contains(newFruit) {
-            fruitStore.fruits.append(newFruit)
+    
+    func onSheetDismiss() {
+        if sheetAction == .add {
+            if fruitStore.exist(newFruit) {
+                print("Fruta ya existente")
+            } else {
+                fruitStore.add(newFruit)
+            }
         }
-        showingAddFruit = false
+        
+        newFruit = Fruit(name: "", emoji: .apple, description: "")
+        sheetAction = .cancel
     }
+}
 
-    private func deleteFruit(at offsets: IndexSet) {
-        fruitStore.fruits.remove(atOffsets: offsets)
+struct ContentView_Previews: PreviewProvider {
+    static var previews: some View {
+        ContentView().environmentObject(FruitStore())
     }
 }
